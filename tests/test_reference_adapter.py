@@ -70,7 +70,8 @@ def test_trace_file_is_jsonl_with_step_and_hash(tmp_path):
     a = ReferenceAdapter()
     a.build(get_workload("linear"), tmp_path)
     result = a.run()
-    rows = [json.loads(x) for x in (tmp_path / "trace.jsonl").read_text().splitlines()]
+    lines = (tmp_path / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    rows = [json.loads(x) for x in lines]
     assert [r["step"] for r in rows] == list(range(1, 13))
     assert tuple(r["hash"] for r in rows) == result.trace
 
@@ -81,7 +82,7 @@ def test_trace_file_repaired_on_resume(tmp_path):
     a.build(w, tmp_path)
     a._execute(stop_after=4)
     trace_path = tmp_path / "trace.jsonl"
-    lines = trace_path.read_text().splitlines()
+    lines = trace_path.read_text(encoding="utf-8").splitlines()
     trace_path.write_text("\n".join(lines[:-1]) + "\n")  # simulate a kill before the append
     b = ReferenceAdapter()
     b.build(w, tmp_path)

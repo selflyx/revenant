@@ -7,7 +7,7 @@ group shows and why.
 
 ## Reference runtime (`results/reference-*`)
 
-The baseline. `linear` (12 boundaries), `branching` (10) and `fanout` (5) all
+The baseline, killed between steps. `linear` (12 boundaries), `branching` (10) and `fanout` (5) all
 pass: every resume is identical to the golden run, effects happen once each,
 nothing is unconfirmed. If the reference ever fails, the harness or the
 workloads are broken, not the system under test.
@@ -58,6 +58,14 @@ evidence that it can tell the difference.
 transaction and performs it afterwards (see [outbox.md](outbox.md)). Both run in
 `boundary` and `mid` kill modes on all three workloads. All twelve pass, so the
 properties hold across storage designs, not just for one implementation.
+
+## Kill right after an effect (`results/effect/`)
+
+`--mode effect` kills once an effect has landed and before anything records it. With a
+ledger alone, both `reference` and LangGraph repeat the effect on every workload. With a
+receipt lookup (`reference_reconcile`, `--reconcile`) none is repeated. The reports say
+`PASS_WITH_UNCONFIRMED`: the kill left entries unconfirmed and the resume settled them.
+This is how any retry without help from the destination behaves, not a LangGraph defect.
 
 ## Reproducing
 

@@ -1,0 +1,152 @@
+{
+  "adapter": "langgraph_sqlite",
+  "boundaries": [
+    {
+      "attempt_histogram": {
+        "1": 1,
+        "2": 2
+      },
+      "boundary": 1,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [
+          "0c4c72536dc9a1b5dfb2e68273697e9dde38fdf2f64878a461740bb3de535715"
+        ],
+        "missing": [],
+        "once": 2,
+        "unconfirmed": [
+          "charge_card:d088d23b23e01fd2",
+          "send_email:dd5b87726ff679ce"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": false,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 2,
+          "effects": 2
+        },
+        "send_email": {
+          "attempts": 2,
+          "effects": 1
+        },
+        "write_file": {
+          "attempts": 1,
+          "effects": 1
+        }
+      },
+      "wall_seconds": 1.491
+    },
+    {
+      "attempt_histogram": {
+        "1": 1,
+        "2": 2
+      },
+      "boundary": 2,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [
+          "afb95d6fd6af49973ff4e811b387f4ee2e79a08c1bcc2be34063bcee94ba65b2"
+        ],
+        "missing": [],
+        "once": 2,
+        "unconfirmed": [
+          "send_email:dd5b87726ff679ce"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": false,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 2,
+          "effects": 1
+        },
+        "send_email": {
+          "attempts": 2,
+          "effects": 2
+        },
+        "write_file": {
+          "attempts": 1,
+          "effects": 1
+        }
+      },
+      "wall_seconds": 1.334
+    },
+    {
+      "attempt_histogram": {
+        "1": 2,
+        "2": 1
+      },
+      "boundary": 3,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [
+          "0c4c72536dc9a1b5dfb2e68273697e9dde38fdf2f64878a461740bb3de535715"
+        ],
+        "missing": [],
+        "once": 2,
+        "unconfirmed": [
+          "charge_card:d088d23b23e01fd2"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": false,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 2,
+          "effects": 2
+        },
+        "send_email": {
+          "attempts": 1,
+          "effects": 1
+        },
+        "write_file": {
+          "attempts": 1,
+          "effects": 1
+        }
+      },
+      "wall_seconds": 1.361
+    }
+  ],
+  "schema_version": 1,
+  "summary": "killed at 3/3 boundaries \u00b7 resumes: 3/3 identical \u00b7 effects: 2 once each \u00b7 duplicated: 3 \u00b7 unconfirmed: 4 \u00b7 verdict: FAIL",
+  "verdict": "FAIL",
+  "versions": {
+    "langgraph": "1.2.21",
+    "langgraph-checkpoint-sqlite": "3.1.3",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+    "python": "3.11.18",
+    "revenant": "0.1.0"
+  },
+  "workload": "fanout"
+}

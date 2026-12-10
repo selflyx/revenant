@@ -1,16 +1,16 @@
 import json
 import os
-import signal
 import subprocess
 import sys
 
 import pytest
 
 from revenant.adapters.reference_sqlite import SqliteOutboxAdapter, SqliteStore
+from revenant.crash import can_hard_kill, killed_returncode
 from revenant.runner import sweep
 from revenant.workloads import get_workload
 
-posix = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+posix = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def _argv(workdir):
@@ -28,7 +28,7 @@ def _effects(workdir):
     path = workdir / "effects.jsonl"
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
 def test_store_queues_rows_with_the_checkpoint(tmp_path):
@@ -65,7 +65,7 @@ def test_clean_run_delivers_every_effect_once(tmp_path):
 def test_mid_step_kill_performs_nothing_early(tmp_path):
     # the effect is only queued, so a kill before the checkpoint leaves no effect behind
     res = _child(tmp_path, REVENANT_KILL_AT=3, REVENANT_KILL_MODE="mid")
-    assert res.returncode == -signal.SIGKILL
+    assert res.returncode == killed_returncode()
     clean = tmp_path.parent / (tmp_path.name + "-clean")
     _child(clean)
     done_before = len(_effects(tmp_path))
@@ -92,7 +92,7 @@ def _pending(workdir):
 @pytest.mark.parametrize("point", [3, 4])
 def test_kill_after_commit_leaves_queued_effect_undelivered(tmp_path, point):
     res = _child(tmp_path, REVENANT_KILL_AT=3, REVENANT_KILL_AT_WRITE=point)
-    assert res.returncode == -signal.SIGKILL
+    assert res.returncode == killed_returncode()
     assert len(_pending(tmp_path)) == 1
     assert _effects(tmp_path) == []
 

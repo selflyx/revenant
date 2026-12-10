@@ -1,5 +1,4 @@
 import os
-import signal
 import subprocess
 import sys
 
@@ -7,10 +6,11 @@ import pytest
 
 from revenant.adapters.reference_sqlite import SqliteReferenceAdapter, SqliteStore
 from revenant.checkpoint import WRITE_POINTS, CheckpointCorrupt
+from revenant.crash import can_hard_kill, killed_returncode
 from revenant.runner import sweep
 from revenant.workloads import get_workload
 
-posix = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+posix = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def _argv(workdir):
@@ -78,7 +78,7 @@ def test_full_run_matches_file_reference(tmp_path):
 @pytest.mark.parametrize("point", WRITE_POINTS)
 def test_survives_kill_at_every_write_point(tmp_path, point):
     killed = tmp_path / "k"
-    assert _child(killed, kill_at=3, write=point).returncode == -signal.SIGKILL
+    assert _child(killed, kill_at=3, write=point).returncode == killed_returncode()
     assert _child(killed).returncode == 0
     assert _child(tmp_path / "g").returncode == 0
     assert _trace(killed) == _trace(tmp_path / "g")

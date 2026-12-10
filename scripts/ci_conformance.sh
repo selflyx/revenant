@@ -20,6 +20,12 @@ for m in mutant_checkpoint_first mutant_noledger; do
   fi
 done
 
+# The window after an effect lands: a ledger alone must fail (exit 1), a receipt lookup must pass.
+run --adapter reference --mode effect --out "$OUT/reference-effect.json"
+[ $? -eq 1 ] || { echo "ledger-only did not fail the effect window" >&2; status=1; }
+run --adapter reference_reconcile --mode effect --out "$OUT/reference_reconcile-effect.json" \
+  || { echo "receipt lookup failed the effect window" >&2; status=1; }
+
 # Generated workloads: three fixed seeds must pass on the reference adapter.
 for seed in 1 2 3; do
   uv run revenant run --adapter reference --workload "gen-$seed" --jobs 2 \

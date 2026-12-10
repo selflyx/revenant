@@ -26,6 +26,9 @@ land between calls, never inside one.
 | After the effect, before `commit` | `intent` | yes | Reported as unconfirmed; the re-attempt executes again, so the effect may be duplicated. The harness never auto-resolves this. |
 | After `commit` | `committed` | yes | Re-attempt is suppressed: attempts rise, effects stay at one. |
 
+`--mode effect` kills in the third row on purpose. The `reference_reconcile` adapter handles
+it by looking the effect up at the destination before repeating it.
+
 The ledger cannot tell the second and third rows apart. That is why `intent`
 residue is surfaced as an unconfirmed effect rather than guessed at: deciding
 whether the effect happened needs domain knowledge the harness does not have.

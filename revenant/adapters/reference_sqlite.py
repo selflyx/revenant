@@ -14,14 +14,13 @@ commits, so a checkpoint can never promise an effect that was not recorded.
 from __future__ import annotations
 
 import json
-import os
-import signal
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from revenant.adapters.reference import LEDGER_NAME, ReferenceAdapter, main
 from revenant.checkpoint import WRITE_POINTS, decode_checkpoint, encode_checkpoint
+from revenant.crash import die
 from revenant.ledger import Ledger
 from revenant.sink import EffectSink
 from revenant.tools import AttemptCounter, get_tool, invoke
@@ -45,7 +44,7 @@ CREATE TABLE IF NOT EXISTS outbox (
 
 def _die_at(kill_point: int | None, point: int) -> None:
     if kill_point == point:
-        os.kill(os.getpid(), signal.SIGKILL)
+        die()
 
 
 class SqliteStore(Ledger):
@@ -178,7 +177,10 @@ class SqliteOutboxAdapter(SqliteReferenceAdapter):
         sink = EffectSink(self._workdir / "effects.jsonl")
         for key, call in self._store.pending():
             tool = get_tool(call["tool"], self._workdir / "sandbox")
-            invoke(tool, call["args"], sink, self._store, self._attempts)
+            invoke(
+                tool, call["args"], sink, self._store, self._attempts,
+                reconcile=self.reconcile_tools,
+            )  # fmt: skip
             self._store.mark_delivered(key)
 
 

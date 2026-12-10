@@ -46,5 +46,5 @@ def test_cli_writes_chaos_into_the_json_report(tmp_path):
     code = main(["run", "--adapter", "reference", "--workload", "linear", "--kill-at", "4",
                  "--chaos", "corrupt", "--out", str(out)])  # fmt: skip
     assert code == 0
-    doc = json.loads(out.read_text())
+    doc = json.loads(out.read_text(encoding="utf-8"))
     assert doc["chaos"] == "corrupt" and doc["boundaries"][0]["detected"] is True

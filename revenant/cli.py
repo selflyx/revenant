@@ -24,11 +24,18 @@ from revenant.adapters.mutant_nocheckpoint import NoCheckpointMutant
 from revenant.adapters.mutant_noledger import NoLedgerMutant
 from revenant.adapters.mutant_volatile import VolatileMutant
 from revenant.adapters.reference import ReferenceAdapter
+from revenant.adapters.reference_reconcile import ReconcileAdapter
 from revenant.adapters.reference_sqlite import SqliteOutboxAdapter, SqliteReferenceAdapter
 from revenant.chaos import CHAOS_MODES
 from revenant.diff import diff_reports
 from revenant.report import json_report, markdown_from_dict, summary_line
-from revenant.runner import AdapterFactory, UnsupportedPlatform, require_sigkill, sweep
+from revenant.runner import (
+    AdapterFactory,
+    NotKilled,
+    UnsupportedPlatform,
+    require_sigkill,
+    sweep,
+)
 from revenant.workloads import WORKLOAD_NAMES, get_workload
 
 ADAPTERS: dict[str, AdapterFactory] = {
@@ -37,6 +44,7 @@ ADAPTERS: dict[str, AdapterFactory] = {
         ReferenceAdapter,
         SqliteReferenceAdapter,
         SqliteOutboxAdapter,
+        ReconcileAdapter,
         NoCheckpointMutant,
         InPlaceMutant,
         CheckpointFirstMutant,
@@ -76,9 +84,12 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--adapter", required=True)
     run.add_argument("--workload", required=True)
     run.add_argument("--kill-at", type=int, default=None, help="one boundary instead of all")
-    run.add_argument("--mode", choices=("boundary", "mid"), default="boundary")
+    run.add_argument("--mode", choices=("boundary", "mid", "effect"), default="boundary",
+                     help="effect: die right after the k-th effect lands")  # fmt: skip
     run.add_argument("--naive-tools", action="store_true",
                      help="langgraph_sqlite only: bypass the effects ledger")  # fmt: skip
+    run.add_argument("--reconcile", action="store_true",
+                     help="langgraph_sqlite only: look up unconfirmed effects")  # fmt: skip
     run.add_argument("--chaos", choices=CHAOS_MODES, default="none",
                      help="inject faults (reference-based adapters only)")  # fmt: skip
     run.add_argument("--keep-workdirs", action="store_true",
@@ -157,17 +168,22 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         parser.error(str(exc))
     factory = ADAPTERS[args.adapter]
     extra: tuple[str, ...] = ()
-    if args.naive_tools:
-        if args.adapter != "langgraph_sqlite":
-            parser.error("--naive-tools only applies to --adapter langgraph_sqlite")
-        factory = functools.partial(LangGraphAdapter, naive_tools=True)
-        extra = ("--naive-tools",)
+    for flag, wanted in (("--naive-tools", args.naive_tools), ("--reconcile", args.reconcile)):
+        if wanted:
+            if args.adapter != "langgraph_sqlite":
+                parser.error(f"{flag} only applies to --adapter langgraph_sqlite")
+            extra += (flag,)
+    if extra:
+        factory = functools.partial(
+            LangGraphAdapter, naive_tools=args.naive_tools, reconcile=args.reconcile
+        )
     is_reference = isinstance(factory, type) and issubclass(factory, ReferenceAdapter)
     if args.chaos != "none" and not is_reference:
         parser.error("--chaos only applies to adapters built on the reference runtime")
     if args.verbose:
         _enable_logging()
-    if args.kill_at is not None:
+    # In effect mode the range is the number of effects; an unreached one raises NotKilled.
+    if args.kill_at is not None and args.mode != "effect":
         with tempfile.TemporaryDirectory(prefix="revenant-probe-") as probe:
             adapter = factory()
             adapter.build(workload, probe)
@@ -181,11 +197,14 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
             print(f"workdirs kept in {root}", file=sys.stderr)
         else:
             root = stack.enter_context(tempfile.TemporaryDirectory(prefix="revenant-"))
-        result = sweep(
-            factory, workload, root,
-            mode=args.mode, boundaries=points, jobs=args.jobs, chaos=args.chaos,
-            argv_for=_argv_for(args.adapter, args.workload, extra),
-        )  # fmt: skip
+        try:
+            result = sweep(
+                factory, workload, root,
+                mode=args.mode, boundaries=points, jobs=args.jobs, chaos=args.chaos,
+                argv_for=_argv_for(args.adapter, args.workload, extra),
+            )  # fmt: skip
+        except NotKilled as exc:
+            parser.error(str(exc))
     if args.out:
         planned = len(points) if points is not None else None
         try:

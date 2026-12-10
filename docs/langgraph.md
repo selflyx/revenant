@@ -39,6 +39,9 @@ In every workload the resumed state hashes are identical to the golden run
 (P1 holds for both modes): LangGraph's checkpointing is sound. What fails is
 exactly-once *effects*, and only without the ledger.
 
+That holds for these mid-step kills. A kill right after an effect lands (`--mode effect`)
+repeats it even with the ledger; `--reconcile` looks it up first. See `results/effect/`.
+
 ## Naive vs ledgered
 
 The delta on `linear` and `branching` is the point of the project: the same

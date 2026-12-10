@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -17,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from revenant.adapter import Adapter
-from revenant.adapters.reference import KILL_ENV, KILL_MODE_ENV, KILL_WRITE_ENV
+from revenant.adapters.reference import KILL_WRITE_ENV
 from revenant.chaos import (
     CHAOS_ENV,
     corrupt_checkpoint,
@@ -25,6 +24,7 @@ from revenant.chaos import (
     injections,
 )
 from revenant.conformance import BoundaryResult, ConformanceResult, aggregate
+from revenant.crash import KILL_ENV, KILL_MODE_ENV, can_hard_kill, killed_returncode
 from revenant.ledger import Ledger
 from revenant.result import RunResult
 from revenant.scoring import (
@@ -43,14 +43,19 @@ KILL_VARS = (KILL_ENV, KILL_MODE_ENV, KILL_WRITE_ENV)
 
 
 class UnsupportedPlatform(RuntimeError):
-    """The platform cannot deliver ``SIGKILL``, so a crash cannot be simulated honestly."""
+    """The platform cannot hard-kill a process, so a crash cannot be simulated honestly."""
+
+
+class NotKilled(RuntimeError):
+    """The child was meant to be killed and was not, so the boundary proves nothing."""
 
 
 def require_sigkill() -> None:
-    """Raise :class:`UnsupportedPlatform` unless ``signal.SIGKILL`` exists here."""
-    if not hasattr(signal, "SIGKILL"):
+    """Raise :class:`UnsupportedPlatform` unless a hard kill exists here."""
+    if not can_hard_kill():
         raise UnsupportedPlatform(
-            f"revenant needs SIGKILL to crash the agent; not available on {sys.platform!r}"
+            "revenant needs SIGKILL or TerminateProcess to crash the agent; "
+            f"not available on {sys.platform!r}"
         )
 
 
@@ -107,10 +112,10 @@ def _text(data: str | bytes | None) -> str:
 
 
 def classify_exit(returncode: int) -> ChildStatus:
-    """0 is completed, death by SIGKILL is killed, anything else is an error."""
+    """0 is completed, death by a hard kill is killed, anything else is an error."""
     if returncode == 0:
         return ChildStatus.COMPLETED
-    if returncode == -signal.SIGKILL:
+    if returncode == killed_returncode():
         return ChildStatus.KILLED
     return ChildStatus.ERROR
 
@@ -345,7 +350,11 @@ def _sweep(
     golden_probe.build(workload, root / "golden")
     golden_states = golden_probe.state_snapshots()
     adapter_name = factory().name
-    points = list(boundaries) if boundaries is not None else range(1, len(golden.trace) + 1)
+    # In ``effect`` mode boundary k is "the k-th effect has landed", not "step k".
+    count = len(golden_effects) if mode == "effect" else len(golden.trace)
+    if count == 0:
+        raise NotKilled(f"the golden run left nothing to kill at in {mode!r} mode")
+    points = list(boundaries) if boundaries is not None else range(1, count + 1)
     if jobs < 1:
         raise ValueError("jobs must be at least 1")
 
@@ -359,6 +368,12 @@ def _sweep(
             factory, workload, workdir, k, mode=mode, argv=argv, damage=damage
         )
         wall = time.perf_counter() - started
+        if run.killed.status is not ChildStatus.KILLED:
+            raise NotKilled(
+                f"boundary {k} ({mode}): the child was not killed "
+                f"({run.killed.status.value}, exit {run.killed.returncode}). "
+                f"{run.killed.stderr.strip()[-500:]}"
+            )
         log.info(
             "boundary %d (%s): killed=%s resumed=%s in %.2fs",
             k, mode, run.killed.status.value, run.resumed.status.value, wall,

@@ -1,0 +1,403 @@
+{
+  "adapter": "langgraph_sqlite",
+  "boundaries": [
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 1,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "send_email:7c11db8ebd5c5ee6"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 4,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 3,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.572
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 2,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "charge_card:304365d3ee344c6b"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 4,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 3,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.505
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 3,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "write_file:975db6eec5b7691f"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 4,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.516
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 4,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "send_email:91b2506eeec76b43"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 4,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 3,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.579
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 5,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "charge_card:f519ca21d034b80e"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 4,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 3,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.607
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 6,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "write_file:59c2321736837446"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 4,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.5
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 7,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "send_email:c37e0a41ac644253"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 4,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 3,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.512
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 8,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "charge_card:a71761272388ecc2"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 4,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 3,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.456
+    },
+    {
+      "attempt_histogram": {
+        "1": 8,
+        "2": 1
+      },
+      "boundary": 9,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [],
+        "missing": [],
+        "once": 9,
+        "unconfirmed": [
+          "write_file:b137bedef0265413"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": true,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "send_email": {
+          "attempts": 3,
+          "effects": 3
+        },
+        "write_file": {
+          "attempts": 4,
+          "effects": 3
+        }
+      },
+      "wall_seconds": 1.666
+    }
+  ],
+  "schema_version": 1,
+  "summary": "killed at 9/9 boundaries \u00b7 resumes: 9/9 identical \u00b7 effects: 9 once each \u00b7 unconfirmed: 9 \u00b7 verdict: PASS_WITH_UNCONFIRMED",
+  "verdict": "PASS_WITH_UNCONFIRMED",
+  "versions": {
+    "langgraph": "1.2.21",
+    "langgraph-checkpoint-sqlite": "3.1.3",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+    "python": "3.11.18",
+    "revenant": "0.1.0"
+  },
+  "workload": "branching"
+}

@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 from pathlib import Path
 from typing import Any
 
 from revenant.adapters.reference import ReferenceAdapter, main
 from revenant.checkpoint import SCHEMA_VERSION, _digest
+from revenant.crash import die
 
 
 class InPlaceMutant(ReferenceAdapter):
@@ -29,7 +29,7 @@ class InPlaceMutant(ReferenceAdapter):
                 fh.write(raw[: len(raw) // 2])
                 fh.flush()
                 os.fsync(fh.fileno())
-                os.kill(os.getpid(), signal.SIGKILL)
+                die()
             fh.write(raw)
             fh.flush()
             os.fsync(fh.fileno())

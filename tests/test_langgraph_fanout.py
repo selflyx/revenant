@@ -1,4 +1,3 @@
-import os
 
 import pytest
 
@@ -7,10 +6,11 @@ pytest.importorskip("langgraph.checkpoint.sqlite")
 from revenant.adapters import langgraph_sqlite as lg  # noqa: E402
 from revenant.adapters.reference import ReferenceAdapter  # noqa: E402
 from revenant.cli import main  # noqa: E402
+from revenant.crash import can_hard_kill
 from revenant.sink import EffectSink  # noqa: E402
 from revenant.workloads import get_workload  # noqa: E402
 
-posix = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+posix = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def test_parallel_branches_share_one_superstep(tmp_path):

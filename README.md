@@ -1,37 +1,135 @@
 # revenant
 
-[![ci](https://github.com/aliabbas-muhammadi/revenant/actions/workflows/ci.yml/badge.svg)](https://github.com/aliabbas-muhammadi/revenant/actions/workflows/ci.yml)
+**Finds the crash that makes an agent repeat a write: the second charge, the second email.**
 
-A durability conformance harness for agent runtimes. It kills an agent process with `SIGKILL` at **every** step boundary, resumes it, and checks three properties:
+Based on [revenant](https://github.com/aliabbas-muhammadi/revenant) by Ali Abbas (MIT).
 
-1. **Resume determinism**: the resumed run produces the same per-step state hashes as an uninterrupted golden run.
-2. **Exactly-once effects**: external side effects happen once, even when the runtime re-attempts them. Attempts and effects are reported separately.
-3. **No lost or phantom steps**: every golden step appears exactly once in the stitched trace.
+| # | The agent has | Process killed | Card charged |
+|---|---|---|---|
+| 1 | no idempotency key | after the charge, before saving its step | **2** |
+| 2 | an idempotency ledger | same place | 1 |
+| 3 | the same ledger | a moment earlier: charged, nothing recorded yet | **2** |
+| 4 | ledger + receipt lookup | same place as 3 | 1 |
 
-Status: v0.1.0. Every task in [ROADMAP.md](ROADMAP.md) is done; see [DESIGN.md](DESIGN.md) for the protocol.
+**Row 3 is the point: a ledger still double-charged when the crash came a moment earlier.**
 
-## Quickstart
+## Run it in 10 seconds
 
 ```bash
-uv sync
-uv run revenant list
-uv run revenant run --adapter reference --workload linear --out report.json
-uv run revenant run --adapter reference --workload gen-7   # random layout from seed 7
+git clone https://github.com/selflyx/revenant
+cd revenant
+python demo.py
 ```
 
-```
-killed at 12/12 boundaries · resumes: 12/12 identical · effects: 3 once each · unconfirmed: 0 · verdict: PASS
+Python 3.11 or newer. Nothing to install, no API key, no network. Tested on Windows and Linux.
+
+The "card" is a local file and the model is scripted. This shows crash and resume logic only.
+
+![python demo.py: the card is charged 2, 1, 2 and 1 times](docs/demo.gif)
+
+## The fix
+
+A ledger records "about to charge", charges, then records "charged". Die between the last two and
+it cannot tell "never sent" from "sent, not recorded". So before repeating an unconfirmed write,
+ask the other side whether it already happened (`revenant/tools.py`):
+
+```python
+residue = reconcile and ledger.is_unconfirmed(key)   # left over from a crash?
+...
+if residue and tool.landed(args, sink):              # the other side already has it
+    ledger.commit(key)                               # record it, do not repeat it
 ```
 
-`--kill-at K` kills at a single boundary, `--mode mid` kills after the tool effect but before the checkpoint, and `--jobs N` runs boundaries in parallel. `--kill-at` must lie within the adapter's boundaries (out of range is a usage error). `--verbose` logs progress to stderr, and `--keep-workdirs` keeps the golden and per-boundary workdirs and prints where they are. Each boundary records its wall time as `wall_seconds`, a volatile field that is ignored when comparing runs. To crash inside the checkpoint write itself, set `REVENANT_KILL_AT_WRITE` to 1-4 (temp written, fsynced, renamed, directory fsynced) next to `REVENANT_KILL_AT`. Saved reports can be re-rendered with `revenant report report.json --format text|md|json`.
+If the other side cannot be searched, send it an idempotency key that it enforces.
 
-Exit codes: `0` pass (including pass with unconfirmed effects), `1` conformance failure, `2` usage error. Committed sweeps live in [results/](results/); the SQLite and outbox variants are compared in [docs/outbox.md](docs/outbox.md).
+## Run the harness (10 minutes)
+
+From the repo folder, still nothing to install:
+
+```bash
+python -m revenant.cli list
+python -m revenant.cli run --adapter reference --workload linear --mode effect
+python -m revenant.cli run --adapter reference_reconcile --workload linear --mode effect
+```
+
+The first run exits 1 (`duplicated: 3 ... verdict: FAIL`). The second exits 0
+(`verdict: PASS_WITH_UNCONFIRMED`: the kill left entries unconfirmed, and the resume settled them
+without repeating any).
+
+The same on LangGraph, in a virtual environment:
+
+```bash
+python -m venv ../revenant-venv
+source ../revenant-venv/bin/activate        # Windows: ..\revenant-venv\Scripts\activate
+python -m pip install -e ".[langgraph]" pytest
+python -m revenant.cli run --adapter langgraph_sqlite --workload linear --mode effect
+python -m revenant.cli run --adapter langgraph_sqlite --workload linear --mode effect --reconcile
+python -m pytest                            # about 5 minutes
+```
+
+## Three places to kill
+
+| `--mode` | The process dies | Catches |
+|---|---|---|
+| `boundary` (default) | right after a step is saved | resume that diverges, loses or invents steps |
+| `mid` | after the tool call returned, before the step is saved | retries with no idempotency key |
+| `effect` (new here) | right after the effect lands, before anything records it | a ledger that trusts itself |
+
+For every kill the harness checks that the resumed run has the same state hashes as an
+uninterrupted one, that each effect happened exactly once, and that no step was lost or invented.
+Attempts and effects are counted separately: trying twice is fine, charging twice is not.
+Details: [DESIGN.md](DESIGN.md), [docs/ledger.md](docs/ledger.md).
+
+## Test your own agent
+
+Write a small adapter: [docs/writing-an-adapter.md](docs/writing-an-adapter.md). Your tools record
+their effects through `EffectSink`, and your run honours `REVENANT_KILL_AT`. If the process is not
+killed where the harness asked, the run stops with an error instead of reporting a pass.
+
+## What this fork changes
+
+Forked at upstream commit `30eba36` (9 December 2026). The harness, the ledger, the reference
+runtimes and the LangGraph adapter are Ali Abbas's work.
+
+1. **Windows works.** Upstream stops on Windows with `revenant needs SIGKILL`, and its test suite
+   there gave 107 failed, 502 passed, 99 skipped (Python 3.12, LangGraph installed, LF checkout).
+   The kill is now `TerminateProcess` on Windows (`revenant/crash.py`), and the kill tests run
+   there.
+2. **`effect` kill mode.** Upstream documents the window between an effect and its commit
+   ([docs/ledger.md](docs/ledger.md)) but had no kill mode that lands in it on purpose.
+3. **Receipt lookup.** `Tool.landed()`, `invoke(..., reconcile=True)`, the `reference_reconcile`
+   adapter and `--reconcile` for LangGraph.
+4. **No false pass.** Upstream reported `killed at 12/12 boundaries ... verdict: PASS` for a child
+   that was never killed. That is now an error. Test:
+   `tests/test_effect_kill.py::test_a_child_that_ignores_the_kill_is_an_error_not_a_pass`.
+   To see both behaviours (on Linux; upstream does not run on Windows):
+
+   ```bash
+   git worktree add ../revenant-upstream 30eba36
+   PYTHONPATH=../revenant-upstream python scripts/false_pass_repro.py   # upstream: verdict: PASS
+   PYTHONPATH=. python scripts/false_pass_repro.py                      # here: NotKilled
+   ```
+5. `demo.py` and its recording (`docs/demo.tape`), new tests, reports in `results/effect/`, a Windows
+   job in CI, LF line endings.
+
+## Limits
+
+- The outside world is a local file and the model is scripted. This tests crash-and-resume logic,
+  not your network, your model or your payment provider.
+- The receipt lookup matches the exact record. A real destination needs a way to search, for
+  example by a reference you send. If it cannot, it has to enforce an idempotency key itself.
+- Two intentional, identical calls look like one. The upstream idempotency key already treats them
+  so; real systems should key on a business id such as an invoice number.
+- LangGraph running an interrupted node again is documented behaviour, not a LangGraph bug.
+- This is not new research. The gap between an effect and its record is well known, and upstream
+  [documents it](docs/ledger.md). This fork makes it something you can run.
+- On Windows the checkpoint folder is not fsynced. Fine for process kills, not a power-cut test.
 
 ## Results
 
-In short: the reference adapter and its SQLite and outbox variants pass every boundary on all three workloads, including under chaos. Every mutant fails, each for its own reason. LangGraph with ledgered tools passes `linear` and `branching`; naive tools fail all three.
-
-Every committed sweep, generated from `results/` by `scripts/render_tables.py`:
+Every committed report, generated from `results/` by `scripts/render_tables.py`. `FAIL` rows for
+mutants, naive tools and ledger-only `effect` runs are expected: they show the harness catching them.
+`langgraph/ledgered-fanout` fails because a parallel branch gets caught in that same gap.
 
 <!-- results-table:start -->
 | result | adapter | workload | kill mode | chaos | boundaries passed | duplicated | unconfirmed | verdict |
@@ -48,6 +146,18 @@ Every committed sweep, generated from `results/` by `scripts/render_tables.py`:
 | [chaos/reference-linear-corrupt](results/chaos/reference-linear-corrupt.json) | reference | linear | boundary | corrupt | 12/12 | 0 | 0 | PASS |
 | [chaos/reference-linear-dup](results/chaos/reference-linear-dup.json) | reference | linear | boundary | dup | 12/12 | 0 | 0 | PASS |
 | [chaos/reference-linear-timeout](results/chaos/reference-linear-timeout.json) | reference | linear | boundary | timeout | 12/12 | 0 | 0 | PASS |
+| [effect/langgraph-ledgered-branching](results/effect/langgraph-ledgered-branching.json) | langgraph_sqlite | branching | effect | none | 0/9 | 9 | 9 | FAIL |
+| [effect/langgraph-ledgered-fanout](results/effect/langgraph-ledgered-fanout.json) | langgraph_sqlite | fanout | effect | none | 0/3 | 3 | 4 | FAIL |
+| [effect/langgraph-ledgered-linear](results/effect/langgraph-ledgered-linear.json) | langgraph_sqlite | linear | effect | none | 0/3 | 3 | 3 | FAIL |
+| [effect/langgraph-reconcile-branching](results/effect/langgraph-reconcile-branching.json) | langgraph_sqlite | branching | effect | none | 9/9 | 0 | 9 | PASS_WITH_UNCONFIRMED |
+| [effect/langgraph-reconcile-fanout](results/effect/langgraph-reconcile-fanout.json) | langgraph_sqlite | fanout | effect | none | 3/3 | 0 | 4 | PASS_WITH_UNCONFIRMED |
+| [effect/langgraph-reconcile-linear](results/effect/langgraph-reconcile-linear.json) | langgraph_sqlite | linear | effect | none | 3/3 | 0 | 3 | PASS_WITH_UNCONFIRMED |
+| [effect/reference-branching](results/effect/reference-branching.json) | reference | branching | effect | none | 0/9 | 9 | 9 | FAIL |
+| [effect/reference-fanout](results/effect/reference-fanout.json) | reference | fanout | effect | none | 0/3 | 3 | 3 | FAIL |
+| [effect/reference-linear](results/effect/reference-linear.json) | reference | linear | effect | none | 0/3 | 3 | 3 | FAIL |
+| [effect/reference_reconcile-branching](results/effect/reference_reconcile-branching.json) | reference_reconcile | branching | effect | none | 9/9 | 0 | 9 | PASS_WITH_UNCONFIRMED |
+| [effect/reference_reconcile-fanout](results/effect/reference_reconcile-fanout.json) | reference_reconcile | fanout | effect | none | 3/3 | 0 | 3 | PASS_WITH_UNCONFIRMED |
+| [effect/reference_reconcile-linear](results/effect/reference_reconcile-linear.json) | reference_reconcile | linear | effect | none | 3/3 | 0 | 3 | PASS_WITH_UNCONFIRMED |
 | [langgraph/ledgered-branching](results/langgraph/ledgered-branching.json) | langgraph_sqlite | branching | mid | none | 10/10 | 0 | 0 | PASS |
 | [langgraph/ledgered-fanout](results/langgraph/ledgered-fanout.json) | langgraph_sqlite | fanout | mid | none | 2/3 | 2 | 2 | FAIL |
 | [langgraph/ledgered-linear](results/langgraph/ledgered-linear.json) | langgraph_sqlite | linear | mid | none | 12/12 | 0 | 0 | PASS |
@@ -76,52 +186,20 @@ Every committed sweep, generated from `results/` by `scripts/render_tables.py`:
 | [reference-linear](results/reference-linear.json) | reference | linear | boundary | none | 12/12 | 0 | 0 | PASS |
 <!-- results-table:end -->
 
-## The three properties, with an example
-
-Take the `linear` workload: twelve steps, with a tool call at steps 3 (`send_email`), 6 (`charge_card`) and 9 (`write_file`). The harness first runs it uninterrupted to get a golden trace of twelve state hashes and the three effects it should produce. Then, for each boundary `k`, it starts the runtime in a fresh directory, `SIGKILL`s it at `k`, resumes it, and compares what it finds against the golden run:
-
-1. **Resume determinism.** The hashes of the stitched trace (steps before the kill plus steps after the resume) must equal the golden hashes, and so must the final state. A runtime that resumes with a different clock value, or forgets a thought, diverges here and the report names the first divergent step.
-2. **Exactly-once effects.** Each golden effect must appear in the effect sink exactly once. The sink is a plain append-only file, independent of the ledger, so a runtime that skips idempotency keys cannot hide a duplicate.
-3. **No lost or phantom steps.** Every golden step must appear exactly once in the stitched trace. A step that never ran is lost; a step the golden run does not contain is phantom.
-
-The committed sweep of `mutant_noledger`, a reference runtime whose tools bypass the ledger, shows how a failure reads (`results/mutants/mutant_noledger-linear.md`):
-
-```
-killed at 12/12 boundaries · resumes: 12/12 identical · effects: 2 once each · duplicated: 3 · unconfirmed: 0 · verdict: FAIL
-
-| boundary | mode | resume | effects once | duplicated | missing | unconfirmed | lost | phantom | result |
-| 3 | mid | identical | 2 | 1 | 0 | 0 | 0 | 0 | FAIL |
-| 4 | mid | identical | 3 | 0 | 0 | 0 | 0 | 0 | pass |
-```
-
-Killing at boundary 3 in `mid` mode lands after the email was sent and before the checkpoint. The resume repeats step 3, and with no idempotency key the email goes out twice: the run resumes identically (property 1 holds) but property 2 fails. Boundary 4 is clean because no tool call sits between that checkpoint and the kill.
-
-## Attempts versus effects
-
-A runtime that resumes after a crash will often call a tool again. That second call is an **attempt**; whether it changes the outside world is a separate question, and the harness never merges the two. Attempts are counted in the ledger (`attempt_count` per idempotency key). Effects are counted by reading the append-only sink. Re-attempting a committed key is correct behaviour: the ledger suppresses it, the attempt count goes up, and the effect count stays at one.
-
-LangGraph shows both sides on the same workload, killed at the same boundaries (`results/langgraph/`). LangGraph re-runs a node that was interrupted mid-superstep, so on `branching` both runs re-attempt tools after a kill. With the effects ledger in front of the tools (`ledgered-branching`) the repeat is suppressed:
-
-```
-killed at 10/10 boundaries · resumes: 10/10 identical · effects: 9 once each · unconfirmed: 0 · verdict: PASS
-```
-
-With the ledger bypassed (`naive-branching`, `--naive-tools`) the very same repeat performs the effect again:
-
-```
-killed at 10/10 boundaries · resumes: 10/10 identical · effects: 5 once each · duplicated: 24 · unconfirmed: 0 · verdict: FAIL
-```
-
-Both resume identically, so determinism cannot tell them apart. Only the effect count separates a runtime that tolerates retries from one that does not. An effect that ran but was never marked committed is neither counted as once nor guessed at: it is reported as `unconfirmed`.
-
 ## Development
 
-`make test`, `make lint` and `make conformance` (the full matrix; it regenerates `results/` and the table above, and needs the `langgraph` extra) wrap the commands below.
-
 ```bash
-uv sync
-uv run pytest
-uv run ruff check
+python -m pip install pytest ruff mypy
+python -m pytest
+python -m ruff check
+python -m mypy
 ```
 
-MIT licensed.
+`make conformance` regenerates every report (Linux or macOS, needs `uv`).
+
+## Licence and credit
+
+MIT. Copyright (c) 2026 Ali Abbas, see [LICENSE](LICENSE). Fork changes are released under the
+same licence, see [NOTICE](NOTICE).
+
+Maintained by Selflyx. We build and run production AI for technical teams.

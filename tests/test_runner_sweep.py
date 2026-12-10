@@ -1,12 +1,12 @@
-import os
 
 import pytest
 
 from revenant.adapters.reference import ReferenceAdapter
+from revenant.crash import can_hard_kill
 from revenant.runner import sweep
 from revenant.workloads import get_workload
 
-posix = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+posix = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 @posix
@@ -42,7 +42,8 @@ if os.environ.get("REVENANT_KILL_AT"):
     os.makedirs(workdir, exist_ok=True)
     ledger = Ledger(os.path.join(workdir, "ledger.db"))
     ledger.begin("charge:c1", {"amount": 5})
-    os.kill(os.getpid(), signal.SIGKILL)
+    from revenant.crash import die
+    die()
 """
 
 

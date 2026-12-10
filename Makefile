@@ -1,4 +1,4 @@
-.PHONY: test lint conformance table ci-conformance ci-langgraph
+.PHONY: test lint conformance effect table ci-conformance ci-langgraph
 
 WORKLOADS := linear branching fanout
 BOUNDARY_MUTANTS := mutant_nocheckpoint mutant_inplace mutant_volatile
@@ -42,7 +42,19 @@ conformance:
 	  $(RUN) --adapter langgraph_sqlite --workload $$w --mode mid --naive-tools --jobs 4 --out results/langgraph/naive-$$w.json || true; \
 	  uv run revenant report --format md results/langgraph/naive-$$w.json > results/langgraph/naive-$$w.md; \
 	done
+	$(MAKE) effect
 	$(MAKE) table
+
+# Kill right after an effect lands: a ledger alone must fail, a receipt lookup must pass.
+effect:
+	mkdir -p results/effect
+	for w in $(WORKLOADS); do \
+	  $(RUN) --adapter reference --workload $$w --mode effect --out results/effect/reference-$$w.json || true; \
+	  $(RUN) --adapter reference_reconcile --workload $$w --mode effect --out results/effect/reference_reconcile-$$w.json || exit 1; \
+	  $(RUN) --adapter langgraph_sqlite --workload $$w --mode effect --out results/effect/langgraph-ledgered-$$w.json || true; \
+	  $(RUN) --adapter langgraph_sqlite --workload $$w --mode effect --reconcile --out results/effect/langgraph-reconcile-$$w.json || exit 1; \
+	done
+	for f in results/effect/*.json; do uv run revenant report --format md $$f > $${f%.json}.md || true; done
 
 table:
 	uv run python scripts/render_tables.py

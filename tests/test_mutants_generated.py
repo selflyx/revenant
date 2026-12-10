@@ -1,15 +1,15 @@
 """Each mutant must be caught on generated workloads too, not only on `linear`."""
 
 import importlib
-import os
 import sys
 
 import pytest
 
+from revenant.crash import can_hard_kill
 from revenant.runner import sweep
 from revenant.workloads import get_workload
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+pytestmark = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 SEEDS = (1, 2, 3)
 MUTANTS = [

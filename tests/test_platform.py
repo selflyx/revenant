@@ -1,4 +1,5 @@
 import signal
+import sys
 
 import pytest
 
@@ -15,6 +16,7 @@ def test_sigkill_present_is_accepted():
 
 def test_missing_sigkill_raises_clear_error(monkeypatch, tmp_path):
     monkeypatch.delattr(signal, "SIGKILL", raising=False)
+    monkeypatch.setattr(sys, "platform", "emscripten")
     with pytest.raises(UnsupportedPlatform, match="SIGKILL"):
         require_sigkill()
     with pytest.raises(UnsupportedPlatform):
@@ -23,6 +25,7 @@ def test_missing_sigkill_raises_clear_error(monkeypatch, tmp_path):
 
 def test_cli_reports_usage_error(monkeypatch, capsys):
     monkeypatch.delattr(signal, "SIGKILL", raising=False)
+    monkeypatch.setattr(sys, "platform", "emscripten")
     with pytest.raises(SystemExit) as exc:
         main(["run", "--adapter", "reference", "--workload", "linear"])
     assert exc.value.code == 2

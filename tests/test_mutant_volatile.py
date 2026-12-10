@@ -1,13 +1,13 @@
-import os
 import sys
 
 import pytest
 
 from revenant.adapters.mutant_volatile import FIELD, VolatileMutant
+from revenant.crash import can_hard_kill
 from revenant.runner import sweep
 from revenant.workloads import get_workload
 
-posix = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+posix = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def _argv(workdir):

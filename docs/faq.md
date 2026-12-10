@@ -9,6 +9,9 @@ like to the process. The child kills itself with `os.kill(os.getpid(),
 signal.SIGKILL)` when its step counter reaches `REVENANT_KILL_AT`, so the kill
 point is exact and does not depend on timing.
 
+Windows has no `SIGKILL`; there the child calls `TerminateProcess` on itself, which also
+runs no cleanup (`revenant/crash.py`).
+
 ## Why scripted models instead of a real LLM or a seeded random one?
 
 A real model is nondeterministic, and a seeded one consumes randomness

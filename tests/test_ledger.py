@@ -1,5 +1,3 @@
-import os
-import signal
 import sqlite3
 import subprocess
 import sys
@@ -7,6 +5,7 @@ import sys
 import pytest
 
 from revenant.canon import state_hash
+from revenant.crash import can_hard_kill, killed_returncode
 from revenant.ledger import (
     Decision,
     IdempotencyKeyReuse,
@@ -160,7 +159,7 @@ def test_failed_operation_rolls_back(ledger):
     ledger.commit("k")
 
 
-@pytest.mark.skipif(os.name != "posix", reason="needs POSIX SIGKILL")
+@pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 def test_sigkill_after_intent_leaves_one_unconfirmed_key(tmp_path):
     path = tmp_path / "crash.db"
     code = (
@@ -168,10 +167,10 @@ def test_sigkill_after_intent_leaves_one_unconfirmed_key(tmp_path):
         "from revenant.ledger import Ledger\n"
         "ledger = Ledger(sys.argv[1])\n"
         "ledger.begin('send-1', {'to': 'a@example.com'})\n"
-        "os.kill(os.getpid(), signal.SIGKILL)\n"
+        "from revenant.crash import die; die()\n"
     )
     proc = subprocess.run([sys.executable, "-c", code, str(path)], check=False)
-    assert proc.returncode == -signal.SIGKILL
+    assert proc.returncode == killed_returncode()
     reopened = Ledger(path)
     assert reopened.unconfirmed() == ["send-1"]
     assert reopened.status("send-1") == ("intent", 1)

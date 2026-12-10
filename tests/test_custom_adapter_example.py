@@ -1,14 +1,14 @@
 import importlib.util
-import os
 import sys
 from pathlib import Path
 
 import pytest
 
+from revenant.crash import can_hard_kill
 from revenant.runner import sweep
 from revenant.workloads import get_workload
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+pytestmark = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "custom_adapter"
 
@@ -39,8 +39,8 @@ def test_example_passes_linear(tmp_path, mode):
 def test_example_without_the_ledger_fails_mid_kills(tmp_path):
     runner = _load("run_sweep")
     naive = EXAMPLE / "adapter.py"
-    source = naive.read_text().replace("sink, ledger)", "sink, ledger, naive=True)")
-    assert source != naive.read_text()
+    source = naive.read_text(encoding="utf-8").replace("sink, ledger)", "sink, ledger, naive=True)")
+    assert source != naive.read_text(encoding="utf-8")
     copy = tmp_path / "adapter_naive.py"
     copy.write_text(source)
 

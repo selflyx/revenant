@@ -1,11 +1,11 @@
-import os
 import sys
 
 import pytest
 
+from revenant.crash import can_hard_kill, killed_returncode
 from revenant.runner import ChildStatus, classify_exit, spawn_child
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+pytestmark = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def _py(code):
@@ -19,10 +19,10 @@ def test_completed_child_captures_output():
 
 
 def test_killed_child_is_classified():
-    code = "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"
+    code = "from revenant.crash import die; die()"
     out = spawn_child(_py(code))
     assert out.status is ChildStatus.KILLED
-    assert out.returncode == -9
+    assert out.returncode == killed_returncode()
 
 
 def test_error_child_keeps_stderr():
@@ -44,7 +44,7 @@ def test_inherited_kill_env_is_scrubbed(monkeypatch):
 
 def test_classify_exit_codes():
     assert classify_exit(0) is ChildStatus.COMPLETED
-    assert classify_exit(-9) is ChildStatus.KILLED
+    assert classify_exit(killed_returncode()) is ChildStatus.KILLED
     assert classify_exit(1) is ChildStatus.ERROR
     assert classify_exit(-15) is ChildStatus.ERROR
 

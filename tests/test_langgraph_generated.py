@@ -1,14 +1,14 @@
 """LangGraph with ledgered tools on a generated linear-style workload."""
 
-import os
 
 import pytest
 
 pytest.importorskip("langgraph.graph")
 
 from revenant.cli import main  # noqa: E402
+from revenant.crash import can_hard_kill
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+pytestmark = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def test_ledgered_tools_pass_on_generated_workload(capsys):

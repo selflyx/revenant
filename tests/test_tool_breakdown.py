@@ -1,13 +1,13 @@
-import os
 
 import pytest
 
 from revenant.adapters.reference import ReferenceAdapter
+from revenant.crash import can_hard_kill
 from revenant.report import report_dict
 from revenant.runner import sweep, tool_breakdown
 from revenant.workloads import get_workload
 
-posix = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+posix = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def test_empty_workdir_has_no_breakdown(tmp_path):

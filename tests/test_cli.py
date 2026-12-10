@@ -59,7 +59,7 @@ def test_report_formats(tmp_path, capsys):
     assert main(["report", str(path), "--format", "md"]) == 0
     assert capsys.readouterr().out.startswith("# a · w")
     assert main(["report", str(path), "--format", "json"]) == 0
-    assert capsys.readouterr().out == path.read_text()
+    assert capsys.readouterr().out == path.read_text(encoding="utf-8")
 
 
 def test_report_rejects_bad_input(tmp_path):
@@ -82,7 +82,8 @@ def test_list_shows_adapters_and_workloads(capsys):
         extra = ""
     assert out == [
         f"adapters:  {extra}mutant_checkpoint_first, mutant_inplace, mutant_nocheckpoint, "
-        "mutant_noledger, mutant_volatile, reference, reference_outbox, reference_sqlite",
+        "mutant_noledger, mutant_volatile, reference, reference_outbox, reference_reconcile, "
+        "reference_sqlite",
         "workloads: linear, branching, fanout",
         "generated: gen-<seed> (random layout from an integer seed, e.g. gen-1)",
     ]
@@ -135,7 +136,7 @@ def test_run_out_writes_json_report(tmp_path, capsys):
     argv = ["run", "--adapter", "reference", "--workload", "linear",
             "--kill-at", "3", "--out", str(out)]  # fmt: skip
     assert main(argv) == 0
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["schema_version"] == 1
     assert data["verdict"] == "PASS"
     assert len(data["boundaries"]) == 1
@@ -226,7 +227,7 @@ def test_run_generated_workload_writes_passing_report(tmp_path, capsys):
     out = tmp_path / "gen.json"
     code = main(["run", "--adapter", "reference", "--workload", "gen-4", "--out", str(out)])
     assert code == 0
-    report = json.loads(out.read_text())
+    report = json.loads(out.read_text(encoding="utf-8"))
     assert report["workload"] == "gen-4"
     assert report["verdict"] == "PASS"
     assert "verdict: PASS" in capsys.readouterr().out

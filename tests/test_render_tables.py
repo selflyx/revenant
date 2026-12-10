@@ -25,7 +25,7 @@ def _report(**over):
 
 
 def test_readme_matches_rendered_results():
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert render_tables.update(readme, render_tables.render()) == readme
 
 

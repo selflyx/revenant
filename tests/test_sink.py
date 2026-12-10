@@ -31,7 +31,7 @@ def test_duplicates_are_kept(tmp_path):
 def test_one_record_per_line(tmp_path):
     sink = EffectSink(tmp_path / "s.jsonl")
     sink.append({"text": "a\nb"})
-    assert len(sink.path.read_text().splitlines()) == 1
+    assert len(sink.path.read_text(encoding="utf-8").splitlines()) == 1
 
 
 def test_len_counts_whole_records(tmp_path):

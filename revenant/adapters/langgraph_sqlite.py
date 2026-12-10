@@ -18,7 +18,6 @@ import argparse
 import json
 import operator
 import os
-import signal
 import sqlite3
 import sys
 from collections.abc import Callable
@@ -29,10 +28,11 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
 from revenant.adapter import Adapter
-from revenant.adapters.reference import KILL_ENV, KILL_MODE_ENV, KILL_MODES
+from revenant.adapters.reference import KILL_MODES
 from revenant.canon import state_hash
 from revenant.checkpoint import CheckpointCorrupt
 from revenant.clock import InjectedClock
+from revenant.crash import KILL_ENV, KILL_MODE_ENV, die
 from revenant.ledger import Ledger
 from revenant.model import ScriptedModel
 from revenant.result import RunResult
@@ -52,17 +52,13 @@ def initial_state() -> GraphState:
     return {"step": 0, "thoughts": [], "results": {}, "clock": 0.0}
 
 
-def die() -> None:
-    """SIGKILL this process: no cleanup handlers run, which is the crash under test."""
-    os.kill(os.getpid(), signal.SIGKILL)
-
-
 def build_graph(
     workload: Workload,
     workdir: str | Path,
     kill_at: int | None = None,
     kill_mid: bool = False,
     naive_tools: bool = False,
+    reconcile: bool = False,
 ) -> StateGraph[Any]:
     """One node per step, ``START -> step_0 -> ... -> END`` (uncompiled).
 
@@ -75,7 +71,7 @@ def build_graph(
     ``naive_tools`` bypasses the effects ledger (the default is ledgered tools).
     """
     if workload.name == "fanout":
-        return build_fanout_graph(workload, workdir, kill_at, kill_mid, naive_tools)
+        return build_fanout_graph(workload, workdir, kill_at, kill_mid, naive_tools, reconcile)
     root = Path(workdir)
     root.mkdir(parents=True, exist_ok=True)
     model = ScriptedModel(workload.script)
@@ -95,8 +91,9 @@ def build_graph(
                 tool = get_tool(spec.tool, root / "sandbox")
                 with Ledger(root / "ledger.db") as ledger:
                     results[spec.name] = invoke(
-                        tool, spec.args, sink, ledger, attempts, naive=naive_tools
-                    ).key
+                        tool, spec.args, sink, ledger, attempts,
+                        naive=naive_tools, reconcile=reconcile,
+                    ).key  # fmt: skip
             if kill_at is not None and kill_mid and index + 1 == kill_at:
                 die()
             return {
@@ -142,6 +139,7 @@ def build_fanout_graph(
     kill_at: int | None = None,
     kill_mid: bool = False,
     naive_tools: bool = False,
+    reconcile: bool = False,
 ) -> StateGraph[Any]:
     """``split -> (a | b | c) -> merge``: the three branches share one superstep.
 
@@ -171,8 +169,9 @@ def build_fanout_graph(
                 tool = get_tool(spec.tool, root / "sandbox")
                 with Ledger(root / "ledger.db") as ledger:
                     results[spec.name] = invoke(
-                        tool, spec.args, sink, ledger, attempts, naive=naive_tools
-                    ).key
+                        tool, spec.args, sink, ledger, attempts,
+                        naive=naive_tools, reconcile=reconcile,
+                    ).key  # fmt: skip
             if kill_at is not None and kill_mid and layer + 1 == kill_at:
                 die()
             return {
@@ -257,13 +256,14 @@ def compile_graph(
     kill_at: int | None = None,
     kill_mid: bool = False,
     naive_tools: bool = False,
+    reconcile: bool = False,
 ) -> Any:
     """Compile the workload graph with ``checkpointer`` attached.
 
     ``interrupt_after`` names nodes to pause after; it exists so tests can leave a
     partial run behind without killing a process.
     """
-    return build_graph(workload, workdir, kill_at, kill_mid, naive_tools).compile(
+    return build_graph(workload, workdir, kill_at, kill_mid, naive_tools, reconcile).compile(
         checkpointer=checkpointer, interrupt_after=interrupt_after
     )
 
@@ -301,9 +301,11 @@ class LangGraphAdapter(Adapter):
 
     name = "langgraph_sqlite"
 
-    def __init__(self, naive_tools: bool = False) -> None:
+    def __init__(self, naive_tools: bool = False, reconcile: bool = False) -> None:
         #: Bypass the ledger; the default routes every tool call through it.
         self.naive_tools = naive_tools
+        #: Look up unconfirmed effects at the destination before repeating them.
+        self.reconcile = reconcile
         self._workload: Workload | None = None
         self._workdir: Path | None = None
 
@@ -325,11 +327,14 @@ class LangGraphAdapter(Adapter):
         mode = os.environ.get(KILL_MODE_ENV, "boundary")
         if mode not in KILL_MODES:
             raise ValueError(f"{KILL_MODE_ENV} must be one of {KILL_MODES}, got {mode!r}")
+        if mode == "effect":
+            kill_at = None  # the sink does the killing
         saver = open_checked_checkpointer(root)
         try:
             graph = compile_graph(
                 workload, root, saver,
                 kill_at=kill_at, kill_mid=mode == "mid", naive_tools=self.naive_tools,
+                reconcile=self.reconcile,
             )  # fmt: skip
             run_or_resume(graph)
             if kill_at == self.boundaries() and mode == "boundary":
@@ -363,8 +368,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workload", required=True)
     parser.add_argument("--workdir", required=True)
     parser.add_argument("--naive-tools", action="store_true", help="bypass the effects ledger")
+    parser.add_argument("--reconcile", action="store_true", help="look up unconfirmed effects")
     args = parser.parse_args(argv)
-    adapter = LangGraphAdapter(naive_tools=args.naive_tools)
+    adapter = LangGraphAdapter(naive_tools=args.naive_tools, reconcile=args.reconcile)
     adapter.build(get_workload(args.workload), args.workdir)
     result = adapter.run()
     print(json.dumps({"completed": result.completed, "steps_run": result.steps_run}))

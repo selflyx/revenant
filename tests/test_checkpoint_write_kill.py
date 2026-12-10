@@ -1,6 +1,5 @@
 import json
 import os
-import signal
 import subprocess
 import sys
 
@@ -8,9 +7,10 @@ import pytest
 
 from revenant.adapters.reference import ReferenceAdapter
 from revenant.checkpoint import WRITE_POINTS, load_checkpoint, write_checkpoint
+from revenant.crash import can_hard_kill, killed_returncode
 from revenant.workloads import get_workload
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+pytestmark = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def _child(workdir, kill_at=None, write=None):
@@ -40,7 +40,7 @@ def test_invalid_kill_point_rejected(tmp_path):
 @pytest.mark.parametrize("point", WRITE_POINTS)
 def test_reference_survives_kill_at_every_write_point(tmp_path, point):
     killed = tmp_path / "k"
-    assert _child(killed, kill_at=3, write=point).returncode == -signal.SIGKILL
+    assert _child(killed, kill_at=3, write=point).returncode == killed_returncode()
     # a crash anywhere in the write leaves a loadable checkpoint: step 2 or step 3
     saved = load_checkpoint(killed / "checkpoint.json")
     assert saved is not None and saved["state"]["step"] in (2, 3)

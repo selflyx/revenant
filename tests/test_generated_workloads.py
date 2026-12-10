@@ -1,12 +1,12 @@
 """Seeded random workloads: determinism, validity and a reference sweep."""
 
-import os
 import sys
 
 import pytest
 
 from revenant.adapters.reference import ReferenceAdapter
 from revenant.adapters.reference_sqlite import SqliteOutboxAdapter, SqliteReferenceAdapter
+from revenant.crash import can_hard_kill
 from revenant.runner import sweep
 from revenant.workloads import generate, get_workload
 
@@ -40,7 +40,7 @@ def test_layout_is_valid(seed):
     assert len(paths) == len(set(paths))
 
 
-@pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+@pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 @pytest.mark.parametrize("seed", SEEDS)
 def test_reference_passes_generated_workload(tmp_path, seed):
     name = f"gen-{seed}"
@@ -60,7 +60,7 @@ VARIANTS = [
 ]
 
 
-@pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+@pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 @pytest.mark.parametrize("seed", SEEDS)
 @pytest.mark.parametrize(("factory", "module"), VARIANTS)
 def test_sqlite_variants_pass_generated_workload_mid(tmp_path, factory, module, seed):
@@ -76,7 +76,7 @@ def test_sqlite_variants_pass_generated_workload_mid(tmp_path, factory, module, 
     assert res.unconfirmed == 0
 
 
-@pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+@pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 @pytest.mark.parametrize("mode", ["dup", "timeout", "corrupt"])
 def test_reference_passes_chaos_on_generated_workload(mode, capsys):
     from revenant.cli import main
@@ -104,7 +104,7 @@ def test_loop_stop_points_vary_with_seed():
     assert len({len(generate_loop(s).steps) for s in range(20)}) > 1
 
 
-@pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+@pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 @pytest.mark.parametrize("seed", SEEDS)
 def test_reference_passes_generated_loop(tmp_path, seed):
     name = f"genloop-{seed}"

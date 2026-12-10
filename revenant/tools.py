@@ -34,6 +34,10 @@ class Tool(ABC):
     def perform(self, args: dict[str, Any], sink: EffectSink) -> Any:
         """Carry out the effect, recording it in ``sink``."""
 
+    def landed(self, args: dict[str, Any], sink: EffectSink) -> bool:
+        """Ask the destination whether this call already took effect (a receipt lookup)."""
+        raise NotImplementedError(f"{self.name} has no receipt lookup, so it cannot reconcile")
+
 
 class AttemptCounter:
     """Counts every tool call, whether or not it was suppressed or performed.
@@ -75,19 +79,27 @@ def invoke(
     ledger: Ledger,
     attempts: AttemptCounter | None = None,
     naive: bool = False,
+    reconcile: bool = False,
 ) -> Invocation:
     """Run ``tool`` through the ledger: ``begin`` -> ``perform`` -> ``commit``.
 
     A suppressed attempt (the key is already committed) performs nothing.
     With ``naive=True`` the ledger is bypassed entirely: every call performs
     its effect, which is how a runtime without idempotency keys behaves.
+    With ``reconcile=True`` an ``intent`` key left by a crash is first looked up
+    with :meth:`Tool.landed`; if the effect is already there it is committed, not
+    repeated.
     """
     if attempts is not None:
         attempts.record(tool.name)
     key = tool.idempotency_key(args)
     if naive:
         return Invocation(key, executed=True, result=tool.perform(args, sink))
+    residue = reconcile and ledger.is_unconfirmed(key)
     if ledger.begin(key, {"tool": tool.name, "args": args}) is Decision.SUPPRESS:
+        return Invocation(key, executed=False)
+    if residue and tool.landed(args, sink):
+        ledger.commit(key)
         return Invocation(key, executed=False)
     result = tool.perform(args, sink)
     ledger.commit(key)
@@ -121,6 +133,9 @@ class SendEmail(Tool):
         sink.append({"tool": self.name, **self._message(args)})
         return "sent"
 
+    def landed(self, args: dict[str, Any], sink: EffectSink) -> bool:
+        return sink.contains({"tool": self.name, **self._message(args)})
+
 
 class ChargeCard(Tool):
     """``charge_card(customer, amount_cents)``: positive integer cents only."""
@@ -151,6 +166,9 @@ class ChargeCard(Tool):
     def perform(self, args: dict[str, Any], sink: EffectSink) -> Any:
         sink.append({"tool": self.name, **self._charge(args)})
         return "charged"
+
+    def landed(self, args: dict[str, Any], sink: EffectSink) -> bool:
+        return sink.contains({"tool": self.name, **self._charge(args)})
 
 
 class WriteFile(Tool):
@@ -204,6 +222,10 @@ class WriteFile(Tool):
         target.write_text(content, encoding="utf-8")
         sink.append({"tool": self.name, "relpath": relpath, "content": content})
         return str(target)
+
+    def landed(self, args: dict[str, Any], sink: EffectSink) -> bool:
+        relpath, content = self._parse(args)
+        return sink.contains({"tool": self.name, "relpath": relpath, "content": content})
 
 
 TOOL_NAMES = (SendEmail.name, ChargeCard.name, WriteFile.name)

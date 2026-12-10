@@ -22,7 +22,7 @@ HEADER = (
 
 
 def _row(results: Path, path: Path) -> str:
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     bounds = data["boundaries"]
     modes = "+".join(sorted({b["mode"] for b in bounds}))
     passed = sum(1 for b in bounds if b["passed"])
@@ -57,14 +57,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="fail if README is stale")
     args = parser.parse_args(argv)
     readme_path = ROOT / "README.md"
-    current = readme_path.read_text()
+    current = readme_path.read_text(encoding="utf-8")
     fresh = update(current, render())
     if args.check:
         if fresh != current:
             print("README results table is stale; run scripts/render_tables.py", file=sys.stderr)
             return 1
         return 0
-    readme_path.write_text(fresh)
+    readme_path.write_text(fresh, encoding="utf-8", newline="\n")
     return 0
 
 

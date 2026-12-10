@@ -5,12 +5,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import signal
 from pathlib import Path
 
 from revenant.adapter import Adapter
 from revenant.canon import state_hash
 from revenant.checkpoint import load_checkpoint, write_checkpoint
+from revenant.crash import die
 from revenant.ledger import Ledger
 from revenant.result import RunResult
 from revenant.sink import EffectSink
@@ -28,7 +28,10 @@ class MinimalAdapter(Adapter):
     def run(self, kill_at: int | None = None) -> RunResult:
         if kill_at is None and os.environ.get("REVENANT_KILL_AT"):
             kill_at = int(os.environ["REVENANT_KILL_AT"])
-        mid = os.environ.get("REVENANT_KILL_MODE") == "mid"
+        mode = os.environ.get("REVENANT_KILL_MODE")
+        if mode == "effect":
+            kill_at = None  # EffectSink kills right after the effect lands
+        mid = mode == "mid"
         saved = load_checkpoint(self.root / "checkpoint.json")
         step, trace = (saved["step"], saved["trace"]) if saved else (0, [])
         sink = EffectSink(self.root / "effects.jsonl")
@@ -39,11 +42,11 @@ class MinimalAdapter(Adapter):
                     tool = get_tool(spec.tool, self.root / "sandbox")
                     invoke(tool, spec.args, sink, ledger)
                 if mid and kill_at == index + 1:
-                    os.kill(os.getpid(), signal.SIGKILL)  # after the effect, before the checkpoint
+                    die()  # after the effect, before the checkpoint
                 trace.append(state_hash({"step": index + 1, "reply": self.workload.script[index]}))
                 write_checkpoint(self.root / "checkpoint.json", {"step": index + 1, "trace": trace})
                 if not mid and kill_at == index + 1:
-                    os.kill(os.getpid(), signal.SIGKILL)
+                    die()
         return RunResult(True, len(trace), tuple(trace))
 
     def state_trace(self) -> tuple[str, ...]:

@@ -1,0 +1,149 @@
+{
+  "adapter": "reference",
+  "boundaries": [
+    {
+      "attempt_histogram": {
+        "1": 2,
+        "2": 1
+      },
+      "boundary": 1,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [
+          "68804aaa8a97419a45f011467c22d6e7d3138768fd49618d0037866aec34883f"
+        ],
+        "missing": [],
+        "once": 2,
+        "unconfirmed": [
+          "send_email:b57bb0963fdc5189"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": false,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 1,
+          "effects": 1
+        },
+        "send_email": {
+          "attempts": 2,
+          "effects": 2
+        },
+        "write_file": {
+          "attempts": 1,
+          "effects": 1
+        }
+      },
+      "wall_seconds": 0.292
+    },
+    {
+      "attempt_histogram": {
+        "1": 2,
+        "2": 1
+      },
+      "boundary": 2,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [
+          "97c72811a9f7246b0170cbb92205e68d28275570ed4fc56cb6239bd403748b27"
+        ],
+        "missing": [],
+        "once": 2,
+        "unconfirmed": [
+          "charge_card:af3038f476fa0972"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": false,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 2,
+          "effects": 2
+        },
+        "send_email": {
+          "attempts": 1,
+          "effects": 1
+        },
+        "write_file": {
+          "attempts": 1,
+          "effects": 1
+        }
+      },
+      "wall_seconds": 0.266
+    },
+    {
+      "attempt_histogram": {
+        "1": 2,
+        "2": 1
+      },
+      "boundary": 3,
+      "determinism": {
+        "detail": "",
+        "final_state_matches": true,
+        "first_divergent_step": null,
+        "passed": true
+      },
+      "effects": {
+        "duplicated": [
+          "9f94f33849169c11bcff747e4727ea6ac166d2f1800d2a5153b5003d7d661d07"
+        ],
+        "missing": [],
+        "once": 2,
+        "unconfirmed": [
+          "write_file:97fe68dfa84f99c6"
+        ],
+        "unexpected": []
+      },
+      "mode": "effect",
+      "passed": false,
+      "steps": {
+        "lost": [],
+        "phantom": []
+      },
+      "tools": {
+        "charge_card": {
+          "attempts": 1,
+          "effects": 1
+        },
+        "send_email": {
+          "attempts": 1,
+          "effects": 1
+        },
+        "write_file": {
+          "attempts": 2,
+          "effects": 2
+        }
+      },
+      "wall_seconds": 0.278
+    }
+  ],
+  "schema_version": 1,
+  "summary": "killed at 3/3 boundaries \u00b7 resumes: 3/3 identical \u00b7 effects: 2 once each \u00b7 duplicated: 3 \u00b7 unconfirmed: 3 \u00b7 verdict: FAIL",
+  "verdict": "FAIL",
+  "versions": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+    "python": "3.11.18",
+    "revenant": "0.1.0"
+  },
+  "workload": "linear"
+}

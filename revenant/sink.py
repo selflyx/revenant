@@ -8,10 +8,16 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from revenant.crash import KILL_ENV, KILL_MODE_ENV, die
+
+# Parallel branches must not both append before either counts, or the kill is missed.
+_APPEND_LOCK = threading.Lock()
 
 
 class SinkCorrupt(ValueError):
@@ -35,14 +41,22 @@ class EffectSink:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def append(self, record: dict[str, Any]) -> None:
-        """Append one record and fsync it before returning."""
+        """Append one record and fsync it before returning.
+
+        With ``REVENANT_KILL_MODE=effect`` and ``REVENANT_KILL_AT=n`` the process dies
+        once the ``n``-th record is durable: the world has changed, nothing recorded it.
+        """
         line = json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n"
-        fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
-        try:
-            os.write(fd, line.encode("utf-8"))
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        with _APPEND_LOCK:
+            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+            try:
+                os.write(fd, line.encode("utf-8"))
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            kill_at = os.environ.get(KILL_ENV)
+            if kill_at and os.environ.get(KILL_MODE_ENV) == "effect" and len(self) == int(kill_at):
+                die()
 
     def read(self) -> SinkRead:
         """Read whole records back and report a torn final line instead of failing on it.

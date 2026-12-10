@@ -1,15 +1,15 @@
 """Full sweeps of both SQLite reference variants on every workload."""
 
-import os
 import sys
 
 import pytest
 
 from revenant.adapters.reference_sqlite import SqliteOutboxAdapter, SqliteReferenceAdapter
+from revenant.crash import can_hard_kill
 from revenant.runner import sweep
 from revenant.workloads import WORKLOAD_NAMES, get_workload
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+pytestmark = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 VARIANTS = [
     (SqliteReferenceAdapter, "reference_sqlite"),

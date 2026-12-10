@@ -1,0 +1,20 @@
+revenant
+
+Original work: revenant by Ali Abbas
+https://github.com/aliabbas-muhammadi/revenant
+Copyright (c) 2026 Ali Abbas. MIT License, see LICENSE.
+Forked at commit 30eba36bb2807135ae708b4396d9baa3201d39bc (9 December 2026).
+
+Changes in this fork, by Selflyx (2026), released under the same MIT License:
+
+- Windows support: process kill through TerminateProcess (revenant/crash.py), no
+  directory fsync on Windows, UTF-8 in test and report-script file reads, kill
+  tests enabled there.
+- New "effect" kill mode: the process dies right after an effect lands.
+- Receipt lookup before repeating an unconfirmed effect (Tool.landed,
+  reference_reconcile adapter, --reconcile for the LangGraph adapter).
+- A child that was not killed is now an error instead of a passing boundary.
+- demo.py with its recording (docs/demo.tape, demo.gif, demo.mp4), new tests,
+  results/effect/, scripts/false_pass_repro.py, a make target and CI script checks
+  for effect mode, a Windows CI job, .gitattributes.
+- Rewritten README; matching notes in DESIGN.md, CHANGELOG.md and docs/.

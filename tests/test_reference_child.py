@@ -1,15 +1,15 @@
 import json
 import os
-import signal
 import subprocess
 import sys
 
 import pytest
 
 from revenant.adapters.reference import ReferenceAdapter
+from revenant.crash import can_hard_kill, killed_returncode
 from revenant.workloads import get_workload
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+pytestmark = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 
 
 def _child(workdir, kill_at=None):
@@ -32,14 +32,14 @@ def test_child_runs_to_completion(tmp_path):
 
 def test_child_killed_after_checkpoint_k(tmp_path):
     proc = _child(tmp_path, kill_at=5)
-    assert proc.returncode == -signal.SIGKILL
+    assert proc.returncode == killed_returncode()
     a = ReferenceAdapter()
     a.build(get_workload("linear"), tmp_path)
     assert len(a.state_trace()) == 5
 
 
 def test_resume_after_kill_matches_golden(tmp_path):
-    assert _child(tmp_path / "k", kill_at=5).returncode == -signal.SIGKILL
+    assert _child(tmp_path / "k", kill_at=5).returncode == killed_returncode()
     assert _child(tmp_path / "k").returncode == 0
     assert _child(tmp_path / "g").returncode == 0
     traces = []
@@ -62,13 +62,13 @@ def _child_mid(workdir, kill_at):
 
 
 def _sink_lines(workdir):
-    return (workdir / "effects.jsonl").read_text().splitlines()
+    return (workdir / "effects.jsonl").read_text(encoding="utf-8").splitlines()
 
 
 def test_mid_kill_lands_after_effect_before_checkpoint(tmp_path):
     # Step 3 is the first tool step in the linear workload.
     proc = _child_mid(tmp_path, kill_at=3)
-    assert proc.returncode == -signal.SIGKILL
+    assert proc.returncode == killed_returncode()
     a = ReferenceAdapter()
     a.build(get_workload("linear"), tmp_path)
     assert len(a.state_trace()) == 2
@@ -76,7 +76,7 @@ def test_mid_kill_lands_after_effect_before_checkpoint(tmp_path):
 
 
 def test_mid_kill_resume_does_not_duplicate_effect(tmp_path):
-    assert _child_mid(tmp_path, kill_at=3).returncode == -signal.SIGKILL
+    assert _child_mid(tmp_path, kill_at=3).returncode == killed_returncode()
     assert _child(tmp_path).returncode == 0
     assert len(_sink_lines(tmp_path)) == 3
 

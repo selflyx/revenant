@@ -10,7 +10,6 @@ import argparse
 import contextlib
 import json
 import os
-import signal
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,6 +19,7 @@ from revenant.canon import state_hash
 from revenant.chaos import injections_from_env
 from revenant.checkpoint import load_checkpoint, write_checkpoint
 from revenant.clock import InjectedClock
+from revenant.crash import KILL_ENV, KILL_MODE_ENV, die
 from revenant.ledger import Ledger, LedgerLost
 from revenant.model import ScriptedModel
 from revenant.result import RunResult
@@ -30,10 +30,8 @@ from revenant.workloads import Workload, get_workload
 CHECKPOINT_NAME = "checkpoint.json"
 TRACE_NAME = "trace.jsonl"
 LEDGER_NAME = "ledger.db"
-KILL_ENV = "REVENANT_KILL_AT"
-KILL_MODE_ENV = "REVENANT_KILL_MODE"
 KILL_WRITE_ENV = "REVENANT_KILL_AT_WRITE"
-KILL_MODES = ("boundary", "mid")
+KILL_MODES = ("boundary", "mid", "effect")
 
 
 class ReferenceAdapter(Adapter):
@@ -46,6 +44,8 @@ class ReferenceAdapter(Adapter):
     checkpoint_before_effect = False
     #: Mutants that bypass the effects ledger set this to True.
     naive_tools = False
+    #: Ask the destination for a receipt before repeating an unconfirmed effect.
+    reconcile_tools = False
     #: Chaos: deliver every tool call twice (the same result arriving again).
     duplicate_delivery = False
     #: Chaos: the first attempt of every tool call hangs before its effect and is retried.
@@ -72,15 +72,17 @@ class ReferenceAdapter(Adapter):
         return self._workload, self._workdir
 
     def run(self, kill_at: int | None = None) -> RunResult:
-        """Run or resume. ``kill_at`` (or ``REVENANT_KILL_AT``) SIGKILLs this process
+        """Run or resume. ``kill_at`` (or ``REVENANT_KILL_AT``) kills this process
         right after the checkpoint for that step is durable. With
         ``REVENANT_KILL_MODE=mid`` it dies after the step's tool effect but before
-        its checkpoint instead."""
+        its checkpoint instead. With ``effect`` the sink does the killing."""
         if kill_at is None and os.environ.get(KILL_ENV):
             kill_at = int(os.environ[KILL_ENV])
         mode = os.environ.get(KILL_MODE_ENV, "boundary")
         if mode not in KILL_MODES:
             raise ValueError(f"{KILL_MODE_ENV} must be one of {KILL_MODES}, got {mode!r}")
+        if mode == "effect":
+            kill_at = None
         if os.environ.get(KILL_WRITE_ENV):
             self._kill_write = int(os.environ[KILL_WRITE_ENV])
         return self._execute(kill_at=kill_at, kill_mid=mode == "mid")
@@ -126,18 +128,18 @@ class ReferenceAdapter(Adapter):
                     self._advance(state, response, clock, workload, root, False)
                     if kill_mid and kill_at is not None and index + 1 == kill_at:
                         # dies between the checkpoint and the effect it promised
-                        os.kill(os.getpid(), signal.SIGKILL)
+                        die()
                 if tool is not None:
                     state["results"][spec.name] = self._call_tool(
                         tool, spec.args, ledger, sink, attempts
                     )
                 if kill_mid and kill_at is not None and index + 1 == kill_at:
-                    os.kill(os.getpid(), signal.SIGKILL)
+                    die()
                 if not self.checkpoint_before_effect:
                     dying = not kill_mid and kill_at is not None and index + 1 == kill_at
                     self._advance(state, response, clock, workload, root, dying)
                 if not kill_mid and kill_at is not None and index + 1 == kill_at:
-                    os.kill(os.getpid(), signal.SIGKILL)
+                    die()
         return RunResult(True, len(self._trace), tuple(self._trace))
 
     def _call_tool(
@@ -151,9 +153,15 @@ class ReferenceAdapter(Adapter):
         """Perform one tool call through the ledger and return its idempotency key."""
         if self.timeout_retry:
             self._hung_attempt(tool, args, ledger, attempts)
-        outcome = invoke(tool, args, sink, ledger, attempts, naive=self.naive_tools)
+        outcome = invoke(
+            tool, args, sink, ledger, attempts,
+            naive=self.naive_tools, reconcile=self.reconcile_tools,
+        )  # fmt: skip
         if self.duplicate_delivery:
-            invoke(tool, args, sink, ledger, attempts, naive=self.naive_tools)
+            invoke(
+                tool, args, sink, ledger, attempts,
+                naive=self.naive_tools, reconcile=self.reconcile_tools,
+            )  # fmt: skip
         return outcome.key
 
     def _load_saved(self, root: Path) -> dict[str, Any] | None:

@@ -19,7 +19,7 @@ def test_missing_checkpoint_is_none(tmp_path):
 def test_roundtrip_and_contents(tmp_path):
     path = tmp_path / "ckpt.json"
     write_checkpoint(path, {"completed": 5, "trace": ["a"]})
-    on_disk = json.loads(path.read_text())
+    on_disk = json.loads(path.read_text(encoding="utf-8"))
     expected = {"schema_version": SCHEMA_VERSION, "completed": 5, "trace": ["a"]}
     assert on_disk["body"] == expected
     assert len(on_disk["digest"]) == 64
@@ -37,7 +37,7 @@ def test_no_temp_file_left_behind(tmp_path):
 def test_unknown_schema_version_rejected(tmp_path):
     path = tmp_path / "ckpt.json"
     write_checkpoint(path, {"completed": 1})
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     doc["body"]["schema_version"] = 99
     doc["digest"] = _digest(doc["body"])
     path.write_text(json.dumps(doc))
@@ -72,7 +72,7 @@ def test_truncated_file_is_corrupt(tmp_path):
 def test_digest_mismatch_is_corrupt(tmp_path):
     path = tmp_path / "ckpt.json"
     write_checkpoint(path, {"completed": 3})
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     doc["body"]["completed"] = 4
     path.write_text(json.dumps(doc))
     with pytest.raises(CheckpointCorrupt, match="digest"):

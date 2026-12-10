@@ -30,8 +30,8 @@ killed at 12/12 boundaries · resumes: 12/12 identical · effects: 3 once each �
 
 An adapter wraps one runtime behind `build(workload, workdir)`, `run(kill_at)`, `state_trace()` and `boundaries()`.
 
-- `reference`: a ~200-line runtime with an explicit step loop and an atomic per-step checkpoint (`tmp` + `fsync` + `os.replace`). It is the baseline that should pass everything.
-- `langgraph_sqlite`: LangGraph with `SqliteSaver`, resumed by `thread_id`. Run twice: with naive tools (expected: duplicate effects on kills mid-superstep, because LangGraph re-runs interrupted node work, which is documented behaviour) and with ledgered tools (expected: exactly-once effects with re-attempts visible in the attempts column).
+- `reference`: a ~200-line runtime with an explicit step loop and an atomic per-step checkpoint (`tmp` + `fsync` + `os.replace`). It is the baseline that should pass everything in the `boundary` and `mid` modes. In `effect` mode (die right after an effect lands) a ledger alone fails by design; `reference_reconcile` passes.
+- `langgraph_sqlite`: LangGraph with `SqliteSaver`, resumed by `thread_id`. Run twice: with naive tools (expected: duplicate effects on kills mid-superstep, because LangGraph re-runs interrupted node work, which is documented behaviour) and with ledgered tools (expected: exactly-once effects with re-attempts visible in the attempts column). Those expectations are for `mid` kills; see `results/effect/` for `effect` mode.
 - **Mutant adapters**: deliberately broken runtimes (no checkpoint, non-atomic checkpoint, checkpoint-before-effect). Each must fail the property it violates. They prove the harness actually detects bugs.
 
 ## Workloads

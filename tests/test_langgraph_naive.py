@@ -1,12 +1,12 @@
-import os
 
 import pytest
 
 pytest.importorskip("langgraph.checkpoint.sqlite")
 
 from revenant.cli import main  # noqa: E402
+from revenant.crash import can_hard_kill
 
-posix = pytest.mark.skipif(os.name != "posix", reason="needs POSIX signals")
+posix = pytest.mark.skipif(not can_hard_kill(), reason="needs a hard kill")
 BASE = ["run", "--adapter", "langgraph_sqlite", "--workload", "linear", "--mode", "mid"]
 
 

@@ -8,7 +8,7 @@ def test_writes_inside_sandbox(tmp_path):
     sink = EffectSink(tmp_path / "s.jsonl")
     tool = WriteFile(tmp_path / "box")
     tool.perform({"relpath": "a/b.txt", "content": "hi"}, sink)
-    assert (tmp_path / "box" / "a" / "b.txt").read_text() == "hi"
+    assert (tmp_path / "box" / "a" / "b.txt").read_text(encoding="utf-8") == "hi"
     assert sink.effects() == [{"tool": "write_file", "relpath": "a/b.txt", "content": "hi"}]
 
 
@@ -26,7 +26,10 @@ def test_escapes_rejected(tmp_path, path):
 def test_symlink_escape_rejected(tmp_path):
     box = tmp_path / "box"
     box.mkdir()
-    (box / "link").symlink_to(tmp_path)
+    try:
+        (box / "link").symlink_to(tmp_path)
+    except OSError:
+        pytest.skip("this account may not create symlinks")
     with pytest.raises(ToolError, match="escapes"):
         WriteFile(box).perform(
             {"relpath": "link/x.txt", "content": "x"}, EffectSink(tmp_path / "s.jsonl")

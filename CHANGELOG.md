@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Selflyx fork (see NOTICE)
+- Added: `--mode effect`, receipt lookup (`reference_reconcile`, `--reconcile`), `demo.py`.
+- Added: Windows support through `TerminateProcess`.
+- Fixed: a child that was never killed was scored as a passing boundary.
+
 ### Added
 - `revenant diff`, first-divergence reporting, per-tool breakdown and an
   attempts-per-effect histogram in reports.

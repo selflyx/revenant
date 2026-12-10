@@ -11,7 +11,7 @@ MUT = ROOT / "results" / "mutants" / "mutant_inplace-linear.json"
 
 
 def _load(path: Path) -> dict:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_identical_reports_have_no_diff() -> None:

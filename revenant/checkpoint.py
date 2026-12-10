@@ -10,9 +10,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import signal
 from pathlib import Path
 from typing import Any
+
+from revenant.crash import die
 
 SCHEMA_VERSION = 1
 
@@ -36,7 +37,7 @@ def _digest(body: dict[str, Any]) -> str:
 
 def _die_at(kill_point: int | None, point: int) -> None:
     if kill_point == point:
-        os.kill(os.getpid(), signal.SIGKILL)
+        die()
 
 
 def encode_checkpoint(data: dict[str, Any]) -> bytes:
@@ -51,7 +52,7 @@ def write_checkpoint(
 ) -> None:
     """Atomically replace the checkpoint at ``path`` with ``data``.
 
-    ``kill_point`` (one of ``WRITE_POINTS``) makes the process SIGKILL itself at
+    ``kill_point`` (one of ``WRITE_POINTS``) makes the process kill itself at
     that point of the write, to prove a crash anywhere leaves a usable checkpoint.
     """
     if kill_point is not None and kill_point not in WRITE_POINTS:
@@ -66,11 +67,14 @@ def write_checkpoint(
         _die_at(kill_point, 2)
     os.replace(tmp, target)
     _die_at(kill_point, 3)
-    dir_fd = os.open(target.parent, os.O_RDONLY)
-    try:
-        os.fsync(dir_fd)
-    finally:
-        os.close(dir_fd)
+    # Windows cannot open a directory to fsync it. A killed process loses nothing either
+    # way; only a power cut could lose the rename there.
+    if os.name != "nt":
+        dir_fd = os.open(target.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
     _die_at(kill_point, 4)
 
 
